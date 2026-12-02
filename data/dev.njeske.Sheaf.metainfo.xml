@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.njeske.Sheaf</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Sheaf</name>
+  <summary>Scan receipts and documents straight into Paperless-ngx</summary>
+  <developer id="dev.njeske">
+    <name>Nico Jeske</name>
+  </developer>
+  <description>
+    <p>
+      Sheaf is a small scanning app for the Canon imageFORMULA P-208II
+      sheet-fed scanner. It is built for receipts: it scans the full strip,
+      lets the driver deskew and trim it, then crops it to the content with a
+      clean margin, so a 12 cm till receipt comes out as a 12 cm page.
+    </p>
+    <ul>
+      <li>Auto-sized receipt scans, with deskew and despeckle in the driver</li>
+      <li>Crop to content with an adjustable margin, applied without rewriting the scan</li>
+      <li>Pages appear while the batch is still running; rotate, reorder or preview them</li>
+      <li>One-click upload to Paperless-ngx in the background, with optional JPEG compression</li>
+      <li>Every control maps to a scanimage option, and the exact command is always visible</li>
+      <li>Recovers a stuck scanner by resetting its USB port, without root</li>
+    </ul>
+    <p>
+      Sheaf supports exactly one scanner on purpose. It drives SANE's
+      scanimage with the canon_dr backend.
+    </p>
+  </description>
+  <launchable type="desktop-id">dev.njeske.Sheaf.desktop</launchable>
+  <url type="homepage">https://github.com/nicojeske/sheaf</url>
+  <url type="bugtracker">https://github.com/nicojeske/sheaf/issues</url>
+  <url type="vcs-browser">https://github.com/nicojeske/sheaf</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Receipts scanned and cropped to content</caption>
+      <image>https://raw.githubusercontent.com/nicojeske/sheaf/main/docs/screenshots/main.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Zoomable page preview</caption>
+      <image>https://raw.githubusercontent.com/nicojeske/sheaf/main/docs/screenshots/preview.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Background upload queue for Paperless-ngx</caption>
+      <image>https://raw.githubusercontent.com/nicojeske/sheaf/main/docs/screenshots/upload-queue.png</image>
+    </screenshot>
+  </screenshots>
+  <supports>
+    <modalias>usb:v1083p165F*</modalias>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </recommends>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-02">
+      <description>
+        <p>First public release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -1,8 +1,11 @@
 [project]
 name = "sheaf"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Document and receipt scanner for the Canon imageFORMULA P-208II with Paperless-ngx upload"
 requires-python = ">=3.13"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Nico Jeske" }]
 # NOTE: PyGObject (gi) is deliberately absent. It is provided by the system
 # package python-gobject; the venv must be created with --system-site-packages.
 # See run.sh and README.md.
@@ -14,6 +17,11 @@ dependencies = [
     "pillow>=10",
 ]
 
+[project.urls]
+Homepage = "https://github.com/nicojeske/sheaf"
+Issues = "https://github.com/nicojeske/sheaf/issues"
+Releases = "https://github.com/nicojeske/sheaf/releases"
+
 [project.scripts]
 sheaf = "sheaf.__main__:main"
 
@@ -23,6 +31,9 @@ dev = ["pytest>=8"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/sheaf/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sheaf"]

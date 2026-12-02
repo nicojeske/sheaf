@@ -7,8 +7,11 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from pathlib import Path  # noqa: E402
 
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+from . import __version__  # noqa: E402
 from .config import Config  # noqa: E402
 from .secrets import TokenStore  # noqa: E402
 from .upload.dialog import make_uploader  # noqa: E402
@@ -17,7 +20,11 @@ from .upload.queue import UploadItem, UploadQueue  # noqa: E402
 from .window import SheafWindow  # noqa: E402
 
 APP_ID = "dev.njeske.Sheaf"
-VERSION = "0.1.0"
+WEBSITE = "https://github.com/nicojeske/sheaf"
+#: The icon theme under data/ in a git checkout. Installed packages put the
+#: icons into the system hicolor theme instead, so this only matters when
+#: running from source via run.sh.
+_SOURCE_ICONS = Path(__file__).resolve().parents[2] / "data" / "icons"
 
 
 class SheafApplication(Adw.Application):
@@ -70,6 +77,13 @@ class SheafApplication(Adw.Application):
         action.connect("activate", callback)
         self.add_action(action)
 
+    def do_startup(self) -> None:
+        Adw.Application.do_startup(self)
+        display = Gdk.Display.get_default()
+        if display is not None and _SOURCE_ICONS.is_dir():
+            Gtk.IconTheme.get_for_display(display).add_search_path(str(_SOURCE_ICONS))
+        Gtk.Window.set_default_icon_name(APP_ID)
+
     def do_activate(self) -> None:
         if self._window is None:
             self._window = SheafWindow(self, self._config)
@@ -108,9 +122,11 @@ class SheafApplication(Adw.Application):
     def _on_about(self, *_args) -> None:
         about = Adw.AboutDialog(
             application_name="Sheaf",
-            application_icon="scanner-symbolic",
-            version=VERSION,
-            developer_name="njeske",
+            application_icon=APP_ID,
+            version=__version__,
+            developer_name="Nico Jeske",
+            website=WEBSITE,
+            issue_url=f"{WEBSITE}/issues",
             comments=(
                 "Scans documents and receipts on a Canon imageFORMULA P-208II "
                 "and uploads them to Paperless-ngx."
