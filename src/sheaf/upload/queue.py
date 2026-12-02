@@ -32,7 +32,7 @@ from enum import Enum
 from pathlib import Path
 
 from ..config import cache_dir as _default_cache_dir
-from ..export import ExportError, document_dpi, export_pdf
+from ..export import Compression, ExportError, document_dpi, export_pdf
 from ..pages import Page, snapshot
 from .base import DocumentMeta, TaskOutcome, UploadError, Uploader
 
@@ -84,6 +84,9 @@ class UploadItem:
     origins: tuple[Page, ...]
     dpi: int
     meta: DocumentMeta
+    #: Taken from the settings when the item was submitted, so changing them
+    #: while it waits does not change what it was queued as. None = lossless.
+    compression: Compression | None = None
     state: UploadState = UploadState.QUEUED
     pdf: Path | None = None
     task_id: str | None = None
@@ -129,6 +132,7 @@ class UploadQueue:
         uploader: Uploader,
         *,
         on_changed: Callable[[UploadItem], None],
+        compression: Callable[[], Compression | None] = lambda: None,
         cache_dir: Callable[[], Path] = _default_cache_dir,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
@@ -137,6 +141,8 @@ class UploadQueue:
     ) -> None:
         self._uploader = uploader
         self._on_changed = on_changed
+        #: A getter, not a value: the settings can change between submits.
+        self._compression = compression
         self._cache_dir = cache_dir
         self._clock = clock
         self._sleep = sleep
@@ -210,6 +216,7 @@ class UploadQueue:
             origins=tuple(pages),
             dpi=document_dpi(frozen),
             meta=meta if meta is not None else DocumentMeta(),
+            compression=self._compression(),
         )
         with self._lock:
             self._next_id += 1
@@ -332,7 +339,7 @@ class UploadQueue:
                 / f"{_safe_stem(item.name)}-{item_id}-{int(self._clock())}.pdf"
             )
             try:
-                export_pdf(item.pages, target, item.dpi)
+                export_pdf(item.pages, target, item.dpi, compression=item.compression)
             except ExportError as exc:
                 self._set(
                     item_id, state=UploadState.FAILED, error=f"Could not build the PDF: {exc}"

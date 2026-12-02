@@ -241,6 +241,14 @@ the same form as before, still fetching tags/correspondents/document types
 from the server, but its upload now goes through the same background queue
 too, so it does not block the window either.
 
+The uploaded PDF is **compressed** by default: gray and colour pages are
+downsampled to 200 dpi and stored as JPEG at quality 75, which turns a typical
+4–5 MB single page into about 0.5 MB with text still sharp enough to OCR.
+Lineart pages are left as they are, since they are already small. This exists
+for setups where Paperless passes documents on to a service with a file size
+limit. **Paperless settings → Upload compression** turns it off or changes the
+quality and resolution. **Save PDF** is unaffected and always lossless.
+
 On failure the local PDF is kept (under `~/.cache/scanner/`) until a retry
 succeeds, so nothing is lost. Closing the window while uploads are still in
 flight asks first — waiting lets them finish, since deleting the scan

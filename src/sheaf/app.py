@@ -35,7 +35,11 @@ class SheafApplication(Adw.Application):
         # PaperlessUploader._cache) is worth keeping across dialog opens, and
         # the queue must outlive any one dialog so uploads keep draining
         # while the user scans the next receipt.
-        self._queue = UploadQueue(self._uploader, on_changed=self._on_queue_item_changed)
+        self._queue = UploadQueue(
+            self._uploader,
+            on_changed=self._on_queue_item_changed,
+            compression=lambda: self._config.paperless.compression(),
+        )
         self._queue.start()
 
         self._add_action("reset-scanner", self._on_reset_scanner)

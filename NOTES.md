@@ -305,6 +305,10 @@ Cost, measured on a 2551 × 4199 page: 40 ms to detect, 15 ms to render.
   scan at 300 dpi comes out as an 80.01 × 199.98 mm PDF page with a
   `/FlateDecode` image — no JPEG re-encoding. A page rotated 90° produces a
   199.98 × 80.01 mm page.
+  This holds for **Save PDF**. Paperless uploads are JPEG-compressed by
+  default (`export.Compression`: 200 dpi, quality 75, lineart left as PNG),
+  and each page keeps its physical size because every embedded image carries
+  its own dpi.
 
 ## 10. Paperless-ngx
 

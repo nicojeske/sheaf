@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .export import DEFAULT_JPEG_QUALITY, DEFAULT_MAX_DPI, Compression
 from .presets import BUILTIN_PRESETS, DEFAULT_PRESET_NAME, Preset
 from .settings import ScanSettings
 
@@ -22,6 +23,13 @@ from .settings import ScanSettings
 #: them — along with the Paperless URL — for no gain the user can see.
 APP_DIR_NAME = "scanner"
 CONFIG_FILE_NAME = "config.toml"
+
+#: Bounds for the upload compression settings. Below 30 a JPEG of a receipt
+#: starts losing digits; above 95 it is barely smaller than the lossless PDF.
+JPEG_QUALITY_RANGE = (30, 95)
+#: 100 dpi is the least that still OCRs small receipt print; 600 is the
+#: scanner's maximum, i.e. "never downsample".
+MAX_DPI_RANGE = (100, 600)
 
 
 def config_dir() -> Path:
@@ -53,10 +61,25 @@ class PaperlessConfig:
     default_document_type: int | None = None
     default_storage_path: int | None = None
     title_template: str = "Receipt {date}"
+    #: Re-encode the upload PDF as JPEG (Paperless only; Save PDF stays
+    #: lossless). On by default because what Paperless receives goes on to an
+    #: AI service with a file size limit. See export.Compression.
+    compress: bool = True
+    jpeg_quality: int = DEFAULT_JPEG_QUALITY
+    max_dpi: int = DEFAULT_MAX_DPI
 
     @property
     def configured(self) -> bool:
         return bool(self.base_url.strip())
+
+    def compression(self) -> Compression | None:
+        """The settings for an upload PDF, or None for a lossless one."""
+        if not self.compress:
+            return None
+        return Compression(
+            jpeg_quality=_clamp(self.jpeg_quality, JPEG_QUALITY_RANGE),
+            max_dpi=_clamp(self.max_dpi, MAX_DPI_RANGE),
+        )
 
 
 @dataclass(slots=True)
@@ -130,6 +153,14 @@ class Config:
                 default_document_type=_opt_int(paperless.get("default_document_type")),
                 default_storage_path=_opt_int(paperless.get("default_storage_path")),
                 title_template=str(paperless.get("title_template") or "Receipt {date}"),
+                compress=bool(paperless.get("compress", True)),
+                jpeg_quality=_clamp(
+                    _int(paperless.get("jpeg_quality"), DEFAULT_JPEG_QUALITY),
+                    JPEG_QUALITY_RANGE,
+                ),
+                max_dpi=_clamp(
+                    _int(paperless.get("max_dpi"), DEFAULT_MAX_DPI), MAX_DPI_RANGE
+                ),
             )
         return config
 
@@ -160,6 +191,11 @@ def _prune(data: dict[str, Any]) -> dict[str, Any]:
 
 def _int(value: Any, default: int) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+
+def _clamp(value: int, bounds: tuple[int, int]) -> int:
+    low, high = bounds
+    return max(low, min(high, value))
 
 
 def _opt_int(value: Any) -> int | None:

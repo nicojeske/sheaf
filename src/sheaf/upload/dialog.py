@@ -11,9 +11,9 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, GObject, Gtk  # noqa: E402
 
-from ..config import Config  # noqa: E402
+from ..config import JPEG_QUALITY_RANGE, MAX_DPI_RANGE, Config  # noqa: E402
 from ..pages import Page  # noqa: E402
 from ..secrets import TokenStore  # noqa: E402
 from .base import ConnectionInfo, DocumentMeta, MetadataItem, UploadError  # noqa: E402
@@ -38,7 +38,7 @@ class PaperlessSettingsDialog(Adw.Dialog):
     def __init__(
         self, config: Config, *, on_saved: Callable[[], None] | None = None
     ) -> None:
-        super().__init__(title="Paperless settings", content_width=560, content_height=520)
+        super().__init__(title="Paperless settings", content_width=560, content_height=640)
         self._config = config
         self._store = TokenStore()
         #: Called after a successful save, so the app can rebuild its shared
@@ -87,6 +87,31 @@ class PaperlessSettingsDialog(Adw.Dialog):
         defaults.add(self._title_row)
         page.add(defaults)
 
+        compression = Adw.PreferencesGroup(
+            title="Upload compression",
+            description="Paperless uploads only — Save PDF stays lossless.",
+        )
+        self._compress_row = Adw.SwitchRow(
+            title="Compress PDFs before upload",
+            subtitle="Gray and colour pages are stored as JPEG; lineart is left as is",
+            active=config.paperless.compress,
+        )
+        compression.add(self._compress_row)
+        self._quality_row = Adw.SpinRow.new_with_range(*JPEG_QUALITY_RANGE, 5)
+        self._quality_row.set_title("JPEG quality")
+        self._quality_row.set_value(config.paperless.jpeg_quality)
+        compression.add(self._quality_row)
+        self._dpi_row = Adw.SpinRow.new_with_range(*MAX_DPI_RANGE, 50)
+        self._dpi_row.set_title("Maximum resolution")
+        self._dpi_row.set_subtitle("dpi — finer scans are downsampled to this")
+        self._dpi_row.set_value(config.paperless.max_dpi)
+        compression.add(self._dpi_row)
+        for row in (self._quality_row, self._dpi_row):
+            self._compress_row.bind_property(
+                "active", row, "sensitive", GObject.BindingFlags.SYNC_CREATE
+            )
+        page.add(compression)
+
         save = Gtk.Button(label="Save")
         save.add_css_class("suggested-action")
         save.connect("clicked", lambda *_: self._save())
@@ -118,6 +143,9 @@ class PaperlessSettingsDialog(Adw.Dialog):
         self._config.paperless.title_template = (
             self._title_row.get_text().strip() or "Receipt {date}"
         )
+        self._config.paperless.compress = self._compress_row.get_active()
+        self._config.paperless.jpeg_quality = int(self._quality_row.get_value())
+        self._config.paperless.max_dpi = int(self._dpi_row.get_value())
         if token:
             self._store.set(base_url or "default", token)
         try:

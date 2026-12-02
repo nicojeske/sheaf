@@ -14,6 +14,7 @@ import pytest
 from PIL import Image
 
 import sheaf.upload.queue as queue_mod
+from sheaf.export import Compression
 from sheaf.pages import Page
 from sheaf.upload.base import DocumentMeta, TaskOutcome, TaskState, UploadError
 from sheaf.upload.queue import UploadQueue, UploadState
@@ -209,9 +210,9 @@ def test_retry_reuses_the_existing_pdf_rather_than_re_exporting(tmp_path, monkey
     calls: list[Path] = []
     original = queue_mod.export_pdf
 
-    def counting_export_pdf(pages, destination, dpi):
+    def counting_export_pdf(pages, destination, dpi, **kwargs):
         calls.append(destination)
-        return original(pages, destination, dpi)
+        return original(pages, destination, dpi, **kwargs)
 
     monkeypatch.setattr(queue_mod, "export_pdf", counting_export_pdf)
 
@@ -329,3 +330,38 @@ def test_discard_removes_an_item_silently(tmp_path):
     queue.discard(item.id)
     assert queue.items() == []
     assert len(changes) == before  # no callback for a discard
+
+
+def test_compression_is_taken_at_submit_and_passed_to_the_export(tmp_path, monkeypatch):
+    seen: list[Compression | None] = []
+    original = queue_mod.export_pdf
+
+    def recording_export_pdf(pages, destination, dpi, *, compression=None):
+        seen.append(compression)
+        return original(pages, destination, dpi, compression=compression)
+
+    monkeypatch.setattr(queue_mod, "export_pdf", recording_export_pdf)
+
+    setting: list[Compression | None] = [Compression(jpeg_quality=60, max_dpi=150)]
+    uploader = FakeUploader()
+    clock = FakeClock()
+    queue, _changes = make_queue(tmp_path, uploader, clock, compression=lambda: setting[0])
+
+    uploader.queue_upload("task-1")
+    uploader.queue_upload("task-2")
+    queue.submit(name="Compressed", pages=[_page(tmp_path, "p1.png")])
+    # Changed while the first item still waits: it must keep what it was
+    # queued with, and only the next submit picks this up.
+    setting[0] = None
+    queue.submit(name="Lossless", pages=[_page(tmp_path, "p2.png", index=2)])
+    queue.tick()
+    queue.tick()
+
+    assert seen == [Compression(jpeg_quality=60, max_dpi=150), None]
+
+
+def test_a_queue_without_a_compression_getter_exports_losslessly(tmp_path):
+    uploader = FakeUploader()
+    queue, _changes = make_queue(tmp_path, uploader, FakeClock())
+    item = queue.submit(name="Receipt", pages=[_page(tmp_path, "p1.png")])
+    assert item.compression is None

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from sheaf.config import Config, PaperlessConfig
+from sheaf.export import Compression
 from sheaf.presets import BUILTIN_PRESETS, DEFAULT_PRESET_NAME, Preset
 from sheaf.settings import ScanSettings
 
@@ -89,3 +90,37 @@ def test_the_token_and_device_are_never_written(tmp_path: Path):
     text = path.read_text()
     assert "token" not in text
     assert "libusb" not in text
+
+
+def test_upload_compression_is_on_by_default():
+    assert PaperlessConfig().compression() == Compression(jpeg_quality=75, max_dpi=200)
+
+
+def test_upload_compression_off_means_lossless():
+    assert PaperlessConfig(compress=False).compression() is None
+
+
+def test_upload_compression_round_trips(tmp_path: Path):
+    path = tmp_path / "config.toml"
+    config = Config()
+    config.paperless.compress = False
+    config.paperless.jpeg_quality = 60
+    config.paperless.max_dpi = 150
+    config.save(path)
+
+    loaded = Config.load(path).paperless
+    assert (loaded.compress, loaded.jpeg_quality, loaded.max_dpi) == (False, 60, 150)
+
+
+def test_a_config_from_before_compression_gets_the_defaults(tmp_path: Path):
+    path = tmp_path / "config.toml"
+    path.write_text('[paperless]\nbase_url = "https://p.example"\n')
+    loaded = Config.load(path).paperless
+    assert loaded.compression() == Compression()
+
+
+def test_out_of_range_compression_values_are_clamped(tmp_path: Path):
+    path = tmp_path / "config.toml"
+    path.write_text("[paperless]\njpeg_quality = 5\nmax_dpi = 5000\n")
+    loaded = Config.load(path).paperless
+    assert (loaded.jpeg_quality, loaded.max_dpi) == (30, 600)
