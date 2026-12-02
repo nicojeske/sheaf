@@ -75,6 +75,20 @@ Sheaf is for Linux and supports **exactly one scanner, the Canon
 imageFORMULA P-208II**, via SANE's `canon_dr` backend. That is deliberate:
 every option and limit in the app was measured on that device.
 
+### AppImage
+
+One file with everything inside, SANE included. It runs on any distro:
+
+```sh
+curl -LO https://github.com/nicojeske/sheaf/releases/latest/download/sheaf-x86_64.AppImage
+chmod +x sheaf-x86_64.AppImage
+./sheaf-x86_64.AppImage
+```
+
+It can update itself in place with
+[AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or a
+manager such as Gear Lever.
+
 ### Flatpak
 
 The bundle has everything built in, including SANE, and fetches the GNOME
@@ -106,6 +120,10 @@ cd sheaf && ./run.sh
 
 See [development](docs/development.md) for why this needs a venv with system
 site packages.
+
+The AppImage and the Flatpak bring their own SANE. Your system still needs
+access to the scanner's USB device; if your distro does not have the `sane`
+package installed, see [Troubleshooting](docs/troubleshooting.md#permissions).
 
 ## Quick start
 

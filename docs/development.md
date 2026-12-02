@@ -118,13 +118,44 @@ Then it runs the tests and builds:
 | Asset | What it is |
 |---|---|
 | `sheaf-X.Y.Z.tar.gz`, `sheaf-X.Y.Z-py3-none-any.whl` | sdist and wheel |
+| `sheaf-x86_64.AppImage`, `.zsync` | AppImage with everything bundled, and its delta-update file |
 | `sheaf-x86_64.flatpak` | Flatpak bundle on the GNOME runtime, with SANE's `canon_dr` backend built in |
 | `PKGBUILD` | Arch package recipe pinned to this release's sdist and its sha256 |
 | `SHA256SUMS` | checksums of all of the above |
 
-It then creates the GitHub release with generated notes. The Flatpak and the
-PKGBUILD have unversioned names, so
+It then creates the GitHub release with generated notes. The AppImage, the
+Flatpak and the PKGBUILD have unversioned names, so
 `releases/latest/download/<name>` always points at the newest one.
+
+### AppImage
+
+The AppImage is made with
+[quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages) from the
+Arch package that the `pkgbuild` job has just built. It bundles everything,
+glibc included, so it runs on any distro. The recipe is
+`packaging/appimage/make-appimage.sh`. It contains three Sheaf-specific
+details:
+
+- **SANE's config path.** libsane reads its configuration from the compiled-in
+  `/etc/sane.d`, which `PATH_MAPPING` points into the AppImage. That bundled
+  config contains a `dll.conf` listing only `canon_dr`, plus the backend's own
+  `canon_dr.conf` with the USB ids it probes.
+- **Compiled Python modules.** Pillow's, pikepdf's and lxml's compiled modules
+  are listed explicitly. quick-sharun finds libraries by tracing a short run
+  of the app, and pikepdf is only imported when exporting, so its `libqpdf`
+  would otherwise be left out.
+- **Fixed file names.** The output is renamed to `sheaf-x86_64.AppImage`, and
+  its `.zsync` is regenerated to match, which is what self-updates fetch.
+
+To build it locally (needs Docker; the build replaces system packages, so it
+runs in a container):
+
+```sh
+packaging/appimage/build-local.sh     # → dist/sheaf-x86_64.AppImage
+```
+
+Run any bundled binary through the AppImage to check it, for example
+`dist/sheaf-x86_64.AppImage scanimage -L`.
 
 ### Flatpak
 

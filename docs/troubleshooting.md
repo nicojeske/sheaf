@@ -17,8 +17,25 @@ session, so it will be missing over plain SSH. The `sane` package also grants
 the `saned` group access via `/usr/lib/udev/rules.d/66-saned.rules`, so the
 fallback is `sudo gpasswd -a $USER saned`, then log out and back in.
 
-The Flatpak needs `--device=all` for USB access, which its manifest already
-grants.
+### AppImage and Flatpak without a system SANE
+
+The AppImage and the Flatpak bring their own SANE, but **the USB permission
+comes from your system**. The logind ACL is only granted to devices that
+SANE's own udev rules have marked as scanners, so on a system without the
+`sane` (or `sane-backends`) package nobody gets access.
+
+Either install that package, or add this rule for just the P-208II:
+
+```sh
+echo 'SUBSYSTEM=="usb", ATTRS{idVendor}=="1083", ATTRS{idProduct}=="165f", TAG+="uaccess"' \
+    | sudo tee /etc/udev/rules.d/70-canon-p208ii.rules
+sudo udevadm control --reload && sudo udevadm trigger
+```
+
+Then unplug the scanner and plug it in again.
+
+The Flatpak also needs `--device=all` for USB access, which its manifest
+already grants.
 
 ## Error messages
 

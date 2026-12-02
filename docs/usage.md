@@ -109,8 +109,9 @@ directory is still `scanner/` rather than `sheaf/`, and the keyring entry is
 still `scanner-paperless`. Renaming them when the app was renamed would have
 orphaned existing configs and tokens for no visible gain.
 
-The Flatpak keeps its own copy under
-`~/.var/app/dev.njeske.Sheaf/config/scanner/`, separate from a native install.
+The AppImage uses the same file and the same keyring entry as a native
+install. The Flatpak keeps its own copy under
+`~/.var/app/dev.njeske.Sheaf/config/scanner/`.
 
 Two things are deliberately **not** stored there:
 

@@ -103,9 +103,41 @@ jobs:
           name: pkgbuild
           path: pkg/PKGBUILD
           if-no-files-found: error
+      # For the appimage job only; not a release asset.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: internal-arch-package
+          path: pkg/*.pkg.tar.zst
+          if-no-files-found: error
+
+  appimage:
+    needs: pkgbuild
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/pkgforge-dev/archlinux:latest
+    steps:
+      - uses: actions/checkout@v7
+      # Installs quick-sharun and get-debloated-pkgs. Pinned by commit: it
+      # downloads the tools from the Anylinux repository's main branch.
+      - uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd # v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: internal-arch-package
+          path: pkg
+      - name: Install the package on debloated dependencies
+        run: |
+          get-debloated-pkgs --add-common --prefer-nano
+          pacman -U --noconfirm pkg/*.pkg.tar.zst
+      - name: Build the AppImage
+        run: sh packaging/appimage/make-appimage.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist/sheaf-*.AppImage*
+          if-no-files-found: error
 
   release:
-    needs: [check, python, flatpak, pkgbuild]
+    needs: [check, python, flatpak, pkgbuild, appimage]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -113,8 +145,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Everything but internal-arch-package.
       - uses: actions/download-artifact@v8
         with:
+          pattern: "{python,flatpak,pkgbuild,appimage}"
           path: assets
           merge-multiple: true
       - name: Checksums
@@ -130,6 +164,7 @@ jobs:
           {
             echo "## Install"
             echo
+            echo '- **AppImage:** download `sheaf-x86_64.AppImage`, `chmod +x` it and run it'
             echo '- **Flatpak:** download `sheaf-x86_64.flatpak`, then `flatpak install --user sheaf-x86_64.flatpak`'
             echo '- **Arch Linux:** download `PKGBUILD` into an empty directory, then `makepkg -si`'
             echo '- **Python:** the wheel needs the system'"'"'s PyGObject, GTK 4, libadwaita and SANE; see the README'
