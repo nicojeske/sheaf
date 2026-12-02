@@ -35,6 +35,11 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "src/sheaf/__init__.py"
 
+[tool.hatch.build.targets.sdist]
+# Needed by nothing that builds from the sdist (the PKGBUILD, pip), and the
+# screenshots alone are most of its size.
+exclude = ["/docs/screenshots", "/tools", "/.github"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/sheaf"]
 

@@ -1,0 +1,141 @@
+name: Release
+
+# Push a tag vX.Y.Z to release. docs/development.md has the checklist.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: Tag, __version__ and metainfo agree
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          code=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/sheaf/__init__.py)
+          if [ "$version" != "$code" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match __version__ = \"$code\" in src/sheaf/__init__.py"
+            exit 1
+          fi
+          if ! grep -q "<release version=\"$version\"" data/dev.njeske.Sheaf.metainfo.xml; then
+            echo "::error::data/dev.njeske.Sheaf.metainfo.xml has no <release version=\"$version\"> entry"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.14"
+      - run: uv sync
+      - run: uv run pytest
+
+  python:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+      - run: uv build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python
+          path: dist/*
+          if-no-files-found: error
+
+  flatpak:
+    needs: check
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: flatpak/dev.njeske.Sheaf.yml
+          bundle: sheaf-x86_64.flatpak
+          artifact-name: flatpak
+
+  pkgbuild:
+    needs: python
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: python
+          path: dist
+      - name: Render the PKGBUILD for this release's sdist
+        run: |
+          mkdir pkg
+          packaging/arch/render.sh dist/sheaf-*.tar.gz > pkg/PKGBUILD
+          cp dist/*.tar.gz pkg/
+      # Build it for real, as a release asset nobody has built is not one
+      # worth shipping. makepkg finds the sdist next to the PKGBUILD, so this
+      # does not need the release to exist yet.
+      - name: Build the package in a clean Arch container
+        run: |
+          pacman -Syu --noconfirm --needed base-devel
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          chown -R builder pkg
+          cd pkg
+          sudo -u builder makepkg --syncdeps --noconfirm --cleanbuild
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgbuild
+          path: pkg/PKGBUILD
+          if-no-files-found: error
+
+  release:
+    needs: [check, python, flatpak, pkgbuild]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Checksums
+        working-directory: assets
+        run: |
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          previous=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          {
+            echo "## Install"
+            echo
+            echo '- **Flatpak:** download `sheaf-x86_64.flatpak`, then `flatpak install --user sheaf-x86_64.flatpak`'
+            echo '- **Arch Linux:** download `PKGBUILD` into an empty directory, then `makepkg -si`'
+            echo '- **Python:** the wheel needs the system'"'"'s PyGObject, GTK 4, libadwaita and SANE; see the README'
+            echo
+            echo "## Changes"
+            echo
+            git log --no-merges --format='- %s' ${previous:+"$previous.."}"$GITHUB_REF_NAME"
+          } > notes.md
+          cat notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/* \
+            --verify-tag \
+            --title "Sheaf $VERSION" \
+            --notes-file notes.md

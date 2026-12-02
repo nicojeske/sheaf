@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.14"
+      # No test imports gi, so the isolated venv uv builds is enough here
+      # (the app itself needs the system's PyGObject; see run.sh).
+      - run: uv sync
+      - run: uv run pytest
+      - run: uv build
+
+  flatpak:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: flatpak/dev.njeske.Sheaf.yml
+          bundle: sheaf-x86_64.flatpak
+          artifact-name: sheaf-x86_64.flatpak
