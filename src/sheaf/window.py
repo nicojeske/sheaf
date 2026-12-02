@@ -163,7 +163,7 @@ class SheafWindow(Adw.ApplicationWindow):
         queue has ever held an item, so it costs nothing when Paperless is
         not in use.
         """
-        self._queue_icon = Gtk.Image(icon_name="cloud-upload-symbolic")
+        self._queue_icon = Gtk.Image(icon_name="document-send-symbolic")
         self._queue_spinner = Adw.Spinner(width_request=16, height_request=16)
         self._queue_status_stack = Gtk.Stack()
         self._queue_status_stack.add_named(self._queue_icon, "icon")
@@ -626,10 +626,14 @@ class SheafWindow(Adw.ApplicationWindow):
         card.add_css_class("card")
         card.set_size_request(box_width + 24, -1)
 
+        # hexpand: the frame is a horizontal box, which otherwise packs the
+        # picture at its start edge — halign only centres it within space
+        # the box has actually handed over.
         picture = Gtk.Picture(
             content_fit=Gtk.ContentFit.CONTAIN,
             halign=Gtk.Align.CENTER,
             valign=Gtk.Align.CENTER,
+            hexpand=True,
         )
         frame = Gtk.Box(margin_top=6, margin_start=6, margin_end=6)
         frame.append(picture)
@@ -1039,7 +1043,7 @@ class SheafWindow(Adw.ApplicationWindow):
                 row.set_subtitle(f"Consumed as document #{item.document_id}")
             else:
                 row.set_subtitle("Consumed by Paperless")
-            row.add_prefix(Gtk.Image(icon_name="emblem-ok-symbolic"))
+            row.add_prefix(Gtk.Image(icon_name="object-select-symbolic"))
         elif item.state is UploadState.FAILED:
             row.set_subtitle(item.error or "Upload failed")
             row.set_subtitle_lines(3)
