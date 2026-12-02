@@ -1,0 +1,85 @@
+app-id: dev.njeske.Sheaf
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: sheaf
+
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # The scanner: /dev/bus/usb for libusb, and the USBDEVFS_RESET ioctl that
+  # recovers a wedged device (device.py). There is no narrower permission
+  # for raw USB access.
+  - --device=all
+  # Paperless-ngx.
+  - --share=network
+  # The API token lives in the keyring (secrets.py, via python-keyring's
+  # Secret Service backend). KWallet answers on the same name.
+  - --talk-name=org.freedesktop.secrets
+  # Saving goes through Gtk.FileDialog and so the file chooser portal; no
+  # filesystem access is needed.
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+  - "*.la"
+  - "*.a"
+
+modules:
+  # scanimage and libsane, with nothing but the one backend Sheaf drives.
+  - name: sane-backends
+    config-opts:
+      - BACKENDS=canon_dr
+      # /var/lock is not writable in the sandbox, and only one app uses
+      # this scanner at a time anyway.
+      - --disable-locking
+      - --disable-static
+      - --without-snmp
+      - --without-avahi
+      - --without-api-spec
+    cleanup:
+      - /bin/gamma4scanimage
+      - /bin/sane-config
+      - /bin/umax_pp
+      - /sbin
+      - /share/locale
+      - /share/sane
+    sources:
+      - type: archive
+        url: https://gitlab.com/-/project/429008/uploads/843c156420e211859e974f78f64c3ea3/sane-backends-1.4.0.tar.gz
+        sha256: f99205c903dfe2fb8990f0c531232c9a00ec9c2c66ac7cb0ce50b4af9f407a72
+
+  # Pinned wheels for flatpak/requirements.txt; see docs/development.md.
+  - python3-requirements.json
+
+  - name: sheaf
+    buildsystem: simple
+    build-commands:
+      # Copied rather than pip-installed: Sheaf is pure Python with its
+      # dependencies already in place, and pip would want hatchling in the
+      # SDK just to build a wheel of it.
+      - >-
+        site="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base": "/app", "platbase": "/app"}))')"
+        && mkdir -p "$site"
+        && cp -r src/sheaf "$site/"
+        && python3 -m compileall -q "$site/sheaf"
+      - install -d /app/bin
+      - printf '%s\n' '#!/bin/sh' 'exec python3 -m sheaf "$@"' > /app/bin/sheaf
+      - chmod 755 /app/bin/sheaf
+      - install -Dm644 data/dev.njeske.Sheaf.desktop -t /app/share/applications/
+      - install -Dm644 data/dev.njeske.Sheaf.metainfo.xml -t /app/share/metainfo/
+      - install -Dm644 data/icons/hicolor/scalable/apps/dev.njeske.Sheaf.svg -t /app/share/icons/hicolor/scalable/apps/
+      - install -Dm644 data/icons/hicolor/symbolic/apps/dev.njeske.Sheaf-symbolic.svg -t /app/share/icons/hicolor/symbolic/apps/
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - .venv
+          - .flatpak-builder
+          - build-dir
+          - repo
+          - docs/screenshots

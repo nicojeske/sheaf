@@ -4,3 +4,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 uv.lock
+.flatpak-builder/
+build-dir/
+repo/
+dist/
+*.flatpak
